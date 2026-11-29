@@ -1,8 +1,8 @@
 class_name GuardView
 extends Control
-## Түвшин 8: автобусны хаалга (цаасан диорама). Дараалалд зогсох зорчигчид, хаалганы дүрэм (маршрутын самбар дээр),
-## карт уншигч. Дүрэм «true» бол хаалга нээгдэж зорчигч сууна, «false» бол уншигч улаан болж буцна.
-## (Дотоод нэрс хуучнаараа: ticket = зорчигчийн карт (card), guard_stop = уншигч «үгүй» гэсэн.)
+## Түвшин 8: хаалганы хамгаалагч (цаасан диорама). Дараалалд зогсох хүмүүс, хаалганы дээрх дүрмийн самбар.
+## Дүрэм «true» бол хаалга нээгдэж хүн орно, «false» бол хамгаалагч гараа өргөж буцаана.
+## (ticket = тасалбартай эсэх, guard_stop = хамгаалагч «үгүй» гэсэн.)
 
 class Person extends RefCounted:
 	var age: int = 0
@@ -54,7 +54,7 @@ func _door_x() -> float:
 
 
 func _guard_x() -> float:
-	return _door_x() - 142.0   # уншигч автобусны урд, явган зам дээр
+	return _door_x() - 142.0   # хамгаалагч хаалганы урд
 
 
 func _spot_x() -> float:
@@ -145,7 +145,7 @@ func run_test(crowd: Array, two: bool, free: bool, judge: Callable) -> Dictionar
 func _draw() -> void:
 	var g := _ground()
 	UiTheme.diorama(self, Rect2(Vector2.ZERO, size), Color("DDF1ED"), Color("B9E0D8"), Color("95D0C4"), size.y - g, 11)
-	_draw_bus(g)
+	_draw_door(g)
 	for p in people:
 		_draw_person(p)
 	if bubble_text != "":
@@ -158,32 +158,22 @@ func _draw() -> void:
 		UiTheme.chip_text(self, Vector2(maxf(170.0, _spot_x()), 34.0), bubble_text, 16, bg, UiTheme.INK)
 
 
-## Цаасан шар автобус (хаалга нь _door_x()-д), дээр нь маршрутын самбар (дүрэм), урд нь карт уншигч.
-func _draw_bus(g: float) -> void:
+## Барилгын орц (хаалга нь _door_x()-д), хаалганы дээр дүрмийн самбар, урд нь хамгаалагч.
+func _draw_door(g: float) -> void:
 	var dx := _door_x()
-	var bus_r := Rect2(dx - 114.0, g - 150.0, size.x - 16.0 - (dx - 114.0), 138.0)
-	UiTheme.bus(self, bus_r, door_open, true)
-	# Маршрутын самбар: хаалганы дүрэм (C++ нөхцөл) харанхуй LED самбар дээр.
+	var wall := Rect2(dx - 110.0, g - 176.0, size.x - 16.0 - (dx - 110.0), 176.0)
+	UiTheme.entrance(self, wall, dx, door_open)
+	# Дүрмийн самбар: хамгаалагчийн дүрэм (C++ нөхцөл) харанхуй самбар дээр.
 	if sign_text != "":
 		var mf := UiTheme.font("mono_b")
 		var tw := mf.get_string_size(sign_text, HORIZONTAL_ALIGNMENT_LEFT, -1, 16).x + 28.0
-		var sr := Rect2(size.x - 16.0 - tw, bus_r.position.y - 48.0, tw, 34.0)
-		draw_line(Vector2(sr.position.x + 20, sr.end.y), Vector2(sr.position.x + 20, bus_r.position.y), UiTheme.INK, 2.0)
-		draw_line(Vector2(sr.end.x - 20, sr.end.y), Vector2(sr.end.x - 20, bus_r.position.y), UiTheme.INK, 2.0)
+		var sr := Rect2(size.x - 16.0 - tw, wall.position.y - 48.0, tw, 34.0)
+		draw_line(Vector2(sr.position.x + 20, sr.end.y), Vector2(sr.position.x + 20, wall.position.y), UiTheme.INK, 2.0)
+		draw_line(Vector2(sr.end.x - 20, sr.end.y), Vector2(sr.end.x - 20, wall.position.y), UiTheme.INK, 2.0)
 		draw_style_box(UiTheme.code_panel(0), sr)
 		UiTheme.text_in(self, sr, sign_text, 16, UiTheme.GLOW, mf)
-	# Карт уншигч (шон дээр): шалгаж байхад ногоон (нээ) эсвэл улаан (үгүй) асна.
-	var rc := UiTheme.COND_ACC
-	if guard_stop:
-		rc = UiTheme.FALSE
-	elif door_open > 0.05:
-		rc = UiTheme.TRUE
-	var base := Vector2(_guard_x(), g)
-	draw_style_box(UiTheme.paper(Color("8B8FA3"), 3, 2, UiTheme.INK, 0), Rect2(base + Vector2(-4, -64), Vector2(8, 64)))
-	var b := Rect2(base + Vector2(-24, -108), Vector2(48, 48))
-	UiTheme.box(self, b, UiTheme.CARD, 8, 2, 4)
-	draw_style_box(UiTheme.paper(rc, 4, 2, UiTheme.INK, 0), Rect2(b.position + Vector2(6, 6), Vector2(36, 18)))
-	draw_style_box(UiTheme.paper(UiTheme.CARD_BLUE, 3, 1.5, UiTheme.INK, 0), Rect2(b.position + Vector2(12, 30), Vector2(24, 11)))
+	# Хамгаалагч: «үгүй» бол гараа өргөнө, оруулах үед хаалга руу заана.
+	UiTheme.guard(self, Vector2(_guard_x(), g), guard_stop, door_open > 0.05)
 
 
 func _draw_person(p: Person) -> void:

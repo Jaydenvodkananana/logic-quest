@@ -33,8 +33,6 @@ const HILITE := Color("D9480F")       # хайрцагт дөнгөж өөрчл
 const VAR_ACC := Color("F4B740")      # 1-р бүлэг: Хувьсагч
 const COND_ACC := Color("2BB3A3")     # 2-р бүлэг: Нөхцөл
 const LOOP_ACC := Color("F26B5B")     # 3-р бүлэг: Давталт (удахгүй)
-const BUS := Color("F7C548")
-const BUS_DARK := Color("E0A92E")
 const GLASS := Color("CDEBF5")
 const BOX := Color("E7C08A")          # картон хайрцаг (хувьсагч)
 const BOX_DARK := Color("C99A5B")
@@ -345,39 +343,46 @@ static func person(ci: CanvasItem, base: Vector2, shirt: Color, skin: Color, s: 
 		ci.draw_line(cr.position + Vector2(4, 8) * s, cr.position + Vector2(15, 8) * s, Color(1, 1, 1, a), 2)
 
 
-## Батаа (түр зуурын дүр): жолоочийн малгайтай, яриагүй.
-static func bataa(ci: CanvasItem, c: Vector2, s: float = 1.0) -> void:
-	ci.draw_style_box(paper(Color("3D5A99"), 8 * s, 2, INK, 0), Rect2(c + Vector2(-17, 10) * s, Vector2(34, 22) * s))
-	circ(ci, c, 14 * s, Color("E0B08A"), true, false)
-	ci.draw_style_box(paper(Color("2F3E6B"), 4 * s, 2, INK, 0), Rect2(c + Vector2(-16, -19) * s, Vector2(32, 9) * s))
-	ci.draw_rect(Rect2(c + Vector2(-4, -22) * s, Vector2(8, 4) * s), GLOW)
-	ci.draw_circle(c + Vector2(-5, -1) * s, 1.8, INK)
-	ci.draw_circle(c + Vector2(5, -1) * s, 1.8, INK)
-	ci.draw_arc(c + Vector2(0, 3) * s, 6 * s, 0.3, PI - 0.3, 12, INK, 1.8, true)
+## Хаалганы хамгаалагч: хар хувцастай. stop = гараа өргөж «зогс» гэнэ, go = гараараа хаалга руу заана.
+static func guard(ci: CanvasItem, base: Vector2, stop: bool, go: bool) -> void:
+	person(ci, base, Color("3A3D55"), SKINS[1], 1.05)
+	var sh := base + Vector2(13, -48)
+	var hand := sh + Vector2(10, -40)
+	if go:
+		hand = sh + Vector2(34, -4)
+	elif not stop:
+		hand = sh + Vector2(6, 26)
+	ci.draw_line(sh, hand, INK, 7.0, true)
+	ci.draw_line(sh, hand, Color("3A3D55"), 4.0, true)
+	circ(ci, hand, 6.0, FALSE if stop else SKINS[1], true, false)
 
 
-## Цаасан шар автобус (зүүн тийш харсан): урд шил + Батаа, хаалга, цонх, дугуй.
+## Цаасан барилгын орц: хана, дээвэр, цонх, гулсдаг хаалга (door_cx дээр голлосон).
 ## door_open: 0 хаалттай .. 1 нээлттэй. Буцаах: хаалганы тэгш өнцөгт.
-static func bus(ci: CanvasItem, r: Rect2, door_open: float = 0.0, driver: bool = true) -> Rect2:
-	ci.draw_style_box(paper(BUS, 20, 3, INK, 8), r)
-	ci.draw_rect(Rect2(r.position + Vector2(3, r.size.y - 38), Vector2(r.size.x - 6, 10)), BUS_DARK)
-	var wh := minf(58.0, r.size.y - 60.0)
-	var ws := Rect2(r.position + Vector2(12, 16), Vector2(62, wh))
-	ci.draw_style_box(paper(GLASS, 10, 2, INK, 0), ws)
-	if driver:
-		bataa(ci, ws.get_center() + Vector2(0, 4), clampf(wh / 64.0, 0.6, 0.9))
-	var door := Rect2(r.position + Vector2(86, 16), Vector2(56, r.size.y - 30))
-	ci.draw_style_box(paper(Color("3A3D55"), 6, 2, INK, 0), door)
+static func entrance(ci: CanvasItem, r: Rect2, door_cx: float, door_open: float = 0.0) -> Rect2:
+	ci.draw_style_box(paper(Color("F3E2C3"), 12, 3, INK, 8), r)
+	var roof := Rect2(r.position + Vector2(1.5, 1.5), Vector2(r.size.x - 3, 16))
+	var rs := StyleBoxFlat.new()
+	rs.bg_color = Color("D9826B")
+	rs.corner_radius_top_left = 11
+	rs.corner_radius_top_right = 11
+	ci.draw_style_box(rs, roof)
+	ci.draw_line(Vector2(r.position.x + 2, roof.end.y), Vector2(r.end.x - 2, roof.end.y), INK, 2.0)
+	var dh := minf(r.size.y - 34.0, 120.0)
+	var door := Rect2(door_cx - 34.0, r.end.y - dh, 68.0, dh)
+	# Цонхнууд (хаалганаас хол)
+	var wy := roof.end.y + 12.0
+	while wy + 30.0 < r.end.y - 8.0:
+		var x := r.position.x + 14.0
+		while x + 34.0 < r.end.x - 10.0:
+			var w := Rect2(x, wy, 34, 28)
+			if not w.grow(8).intersects(door):
+				ci.draw_style_box(paper(GLASS, 5, 2, INK, 0), w)
+			x += 48.0
+		wy += 42.0
+	ci.draw_style_box(paper(Color("3A3D55"), 4, 2, INK, 0), door)
 	var leaf := door.size.x / 2.0 * (1.0 - clampf(door_open, 0.0, 1.0))
 	if leaf > 1.0:
-		ci.draw_style_box(paper(GLASS, 4, 2, INK, 0), Rect2(door.position, Vector2(leaf, door.size.y)))
-		ci.draw_style_box(paper(GLASS, 4, 2, INK, 0), Rect2(Vector2(door.end.x - leaf, door.position.y), Vector2(leaf, door.size.y)))
-	var x := r.position.x + 156
-	while x + 58 < r.end.x - 10:
-		ci.draw_style_box(paper(GLASS, 8, 2, INK, 0), Rect2(x, r.position.y + 16, 56, minf(40.0, wh - 10)))
-		x += 68
-	for wx in [r.position.x + 52, r.end.x - 60]:
-		circ(ci, Vector2(wx, r.end.y), 17, INK, false, true)
-		ci.draw_circle(Vector2(wx, r.end.y), 7, Color("C9C3B6"))
-	circ(ci, r.position + Vector2(8, r.size.y - 50), 6, Color("FFF3B0"), true, false)
+		ci.draw_style_box(paper(Color("B07A55"), 3, 2, INK, 0), Rect2(door.position, Vector2(leaf, door.size.y)))
+		ci.draw_style_box(paper(Color("B07A55"), 3, 2, INK, 0), Rect2(Vector2(door.end.x - leaf, door.position.y), Vector2(leaf, door.size.y)))
 	return door

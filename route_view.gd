@@ -1,19 +1,23 @@
 class_name RouteView
 extends Control
 ## Бүлэг сонгох дэлгэц («цаасан диорама»): дээр нь бүлгийн картууд (Хувьсагч, Нөхцөл, Давталт — удахгүй),
-## доор нь сонгосон бүлгийн түвшний зам: давсан буудал өнгөтэй + од, нээлттэй нь шар гэрэлтэй, түгжээтэй нь саарал.
+## доор нь сонгосон бүлгийн түвшний зам. Бүх түвшин нээлттэй (дурын дарааллаар тоглоно): давсан нь өнгөтэй + од,
+## санал болгож буй (дараагийн давж амжаагүй) нь шар гэрэлтэй. Шар «та энд» тэмдэг сүүлд тоглосон түвшнийг заана.
 ## Хулгана: карт дээр дарвал тэр бүлэг, буудал дээр дарвал тэр түвшин. Гар: ← / → буудал, Enter явах (main.gd дамжуулна).
 ## (Нэр нь хуучнаараа RouteView: main.gd ба тестүүд stops / selected / travel / move_sel / activate-ийг ашиглана.)
 
 signal stop_chosen(index: int)
+signal home_pressed      # ← Нүүр (гарчгийн дэлгэц)
+signal help_pressed      # Заавар
 
 const R := 30.0          # буудлын тойргийн радиус
 const TEASER := "loop"   # удахгүй гарах бүлэг (үргэлж түгжээтэй)
 
-## {label: String, stars: int, state: int (0 түгжээтэй, 1 нээлттэй, 2 давсан), optional: bool, chapter: String}
+## {label: String, stars: int, state: int (0 түгжээтэй, 1 нээлттэй, 2 давсан), optional: bool, chapter: String,
+##  suggest: bool (дараа нь тоглохыг санал болгож буй)}
 var stops: Array = []
 var bubble := ""        # хуучин API (ярианы бөмбөлөг байхгүй болсон)
-var bus_f := 0.0        # жижиг автобусны байрлал (буудлын индекс, бутархай = хооронд нь явж байна)
+var bus_f := 0.0        # «та энд» тэмдгийн байрлал (буудлын индекс, бутархай = хооронд нь явж байна)
 var view_chapter := ""  # харагдаж буй бүлэг
 ## Сонгосон буудал. Гаднаас (main.gd) өөрчлөхөд харагдах бүлэг нь дагана.
 var selected := 0:
@@ -28,6 +32,31 @@ var _hover_card := -1
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
+	var home := Button.new()
+	home.text = "← Нүүр"
+	home.tooltip_text = "Esc"
+	home.focus_mode = Control.FOCUS_NONE
+	home.position = Vector2(40, 30)
+	home.custom_minimum_size = Vector2(0, 42)
+	home.pressed.connect(func(): home_pressed.emit())
+	add_child(home)
+	var help := Button.new()
+	help.text = "Заавар"
+	help.tooltip_text = "F1"
+	help.focus_mode = Control.FOCUS_NONE
+	help.custom_minimum_size = Vector2(0, 42)
+	help.pressed.connect(func(): help_pressed.emit())
+	add_child(help)
+	_help_btn = help
+	resized.connect(_place_buttons)
+
+
+var _help_btn: Button
+
+
+func _place_buttons() -> void:
+	if _help_btn:
+		_help_btn.position = Vector2(size.x - 40.0 - _total_w() - 14.0 - _help_btn.size.x, 30)
 
 
 func _process(delta: float) -> void:
@@ -62,7 +91,7 @@ func _chapter_stops(ch: String) -> Array:
 	return out
 
 
-## Автобус нэг буудлаас нөгөө рүү зам дагуу явна (өөр бүлэг рүү бол замын эхнээс орж ирнэ).
+## «Та энд» тэмдэг нэг буудлаас нөгөө рүү зам дагуу явна (өөр бүлэг рүү бол замын эхнээс орж ирнэ).
 func travel(from_i: int, to_i: int, secs: float = 1.0) -> void:
 	busy = true
 	selected = to_i
@@ -184,7 +213,7 @@ func _gui_input(event: InputEvent) -> void:
 
 func _draw() -> void:
 	draw_rect(Rect2(Vector2.ZERO, size), UiTheme.CREAM)
-	draw_string(UiTheme.font("xbold"), Vector2(40, 66), "Logic Quest", HORIZONTAL_ALIGNMENT_LEFT, -1, 38, UiTheme.INK)
+	draw_string(UiTheme.font("xbold"), Vector2(170, 64), "Logic Quest", HORIZONTAL_ALIGNMENT_LEFT, -1, 34, UiTheme.INK)
 	_draw_total()
 	var ch := chapters()
 	for k in ch.size():
@@ -192,13 +221,22 @@ func _draw() -> void:
 	_draw_path()
 
 
-func _draw_total() -> void:
+func _total_text() -> String:
 	var total := 0
 	for s in stops:
 		total += int(s.stars)
-	var text := "%d / %d" % [total, stops.size() * 3]
+	return "%d / %d" % [total, stops.size() * 3]
+
+
+func _total_w() -> float:
+	return UiTheme.font("xbold").get_string_size(_total_text(), HORIZONTAL_ALIGNMENT_LEFT, -1, 20).x + 62.0
+
+
+func _draw_total() -> void:
+	_place_buttons()
+	var text := _total_text()
 	var f := UiTheme.font("xbold")
-	var w := f.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 20).x + 62.0
+	var w := _total_w()
 	var r := Rect2(size.x - 40.0 - w, 30, w, 42)
 	UiTheme.box(self, r, UiTheme.CARD, 21, 2, 4)
 	UiTheme.star(self, r.position + Vector2(26, 21), 11, true)
@@ -232,13 +270,15 @@ func _draw_card(k: int, ch: String) -> void:
 	draw_style_box(gs, Rect2(ill.position.x, g, ill.size.x, 26))
 	match ch:
 		"var":
-			_small_bus(Vector2(ill.end.x - 186, g - 70), 0.58, 0.0)
-			_mini_box(Vector2(ill.position.x + 60, g - 38))
+			# Хоёр хайрцаг: утга хуулагдана, холбогдохгүй.
+			_mini_box(Vector2(ill.get_center().x - 64, g - 38), "people", "9")
+			_mini_box(Vector2(ill.get_center().x + 64, g - 38), "note", "9")
 		"cond":
-			_small_bus(Vector2(ill.end.x - 186, g - 70), 0.58, 1.0)
-			_mini_reader(Vector2(ill.end.x - 206, g))
-			UiTheme.person(self, Vector2(ill.position.x + 40, g + 2), UiTheme.SHIRTS[1], UiTheme.SKINS[0], 0.8, 1.0, true)
-			UiTheme.person(self, Vector2(ill.position.x + 80, g + 2), UiTheme.SHIRTS[0], UiTheme.SKINS[2], 0.8)
+			# Хаалга + хамгаалагч + дараалал: нөхцөл = «оруулах уу?»
+			UiTheme.entrance(self, Rect2(ill.end.x - 150, g - 104, 138, 104), ill.end.x - 70, 0.0)
+			UiTheme.guard(self, Vector2(ill.end.x - 172, g + 2), true, false)
+			UiTheme.person(self, Vector2(ill.position.x + 40, g + 2), UiTheme.SHIRTS[1], UiTheme.SKINS[0], 0.8)
+			UiTheme.person(self, Vector2(ill.position.x + 84, g + 2), UiTheme.SHIRTS[0], UiTheme.SKINS[2], 0.8)
 		TEASER:
 			_mini_factory(ill, g)
 	var dim := UiTheme.MUTED
@@ -259,42 +299,26 @@ func _draw_card(k: int, ch: String) -> void:
 		var c := Vector2(r.end.x - 104 + j * 17, ty + 46)
 		var st: int = stops[idx[j]].state
 		draw_circle(c, 5.5, acc if st == 2 else UiTheme.LINE)
-		if st == 1:
+		if stops[idx[j]].get("suggest", false):
 			draw_arc(c, 7.5, 0, TAU, 20, UiTheme.GLOW, 2.5, true)
 
 
-func _small_bus(pos: Vector2, sc: float, door: float) -> void:
-	draw_set_transform(pos, 0, Vector2(sc, sc))
-	UiTheme.bus(self, Rect2(0, 0, 300, 120), door, true)
-	draw_set_transform(Vector2.ZERO, 0, Vector2.ONE)
-
-
 ## Хувьсагчийн бүлгийн тэмдэг: «people» нэртэй, int наалттай картон хайрцаг.
-func _mini_box(c: Vector2) -> void:
+func _mini_box(c: Vector2, name: String, value: String) -> void:
 	var r := Rect2(c - Vector2(42, 26), Vector2(84, 52))
 	draw_style_box(UiTheme.paper(UiTheme.BOX, 9, 2.5, UiTheme.INK, 5), r)
 	draw_rect(Rect2(r.position + Vector2(4, 4), Vector2(r.size.x - 8, 8)), UiTheme.BOX_DARK)
 	var slip := Rect2(c + Vector2(-20, -10), Vector2(40, 30))
 	draw_style_box(UiTheme.paper(UiTheme.CARD, 5, 2, UiTheme.INK, 2), slip)
-	UiTheme.text_in(self, slip, "9", 20, UiTheme.INK, UiTheme.font("mono_b"))
+	UiTheme.text_in(self, slip, value, 20, UiTheme.INK, UiTheme.font("mono_b"))
 	var mf := UiTheme.font("mono_b")
-	var nw := mf.get_string_size("people", HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x + 16
+	var nw := mf.get_string_size(name, HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x + 16
 	var nr := Rect2(Vector2(c.x - nw / 2, r.position.y - 20), Vector2(nw, 22))
 	draw_style_box(UiTheme.paper(UiTheme.CARD, 6, 2, UiTheme.INK, 2), nr)
-	UiTheme.text_in(self, nr, "people", 14, UiTheme.INK, mf)
+	UiTheme.text_in(self, nr, name, 14, UiTheme.INK, mf)
 	var tr := Rect2(Vector2(c.x - 20, r.end.y - 6), Vector2(40, 18))
 	draw_style_box(UiTheme.paper(UiTheme.INT_TAG, 9, 2, UiTheme.INK, 0), tr)
 	UiTheme.text_in(self, tr, "int", 12, UiTheme.INK, mf)
-
-
-func _mini_reader(base: Vector2) -> void:
-	draw_style_box(UiTheme.paper(Color("8B8FA3"), 3, 2, UiTheme.INK, 0), Rect2(base + Vector2(-3, -50), Vector2(6, 50)))
-	var b := Rect2(base + Vector2(-20, -88), Vector2(40, 40))
-	UiTheme.box(self, b, UiTheme.CARD, 7, 2, 3)
-	var scr := Rect2(b.position + Vector2(5, 5), Vector2(30, 16))
-	draw_style_box(UiTheme.paper(UiTheme.CODE_BG, 3, 0, UiTheme.INK, 0), scr)
-	UiTheme.text_in(self, scr, "◇", 11, UiTheme.COND_ACC, UiTheme.font("mono_b"))
-	draw_style_box(UiTheme.paper(UiTheme.CARD_BLUE, 2, 1.5, UiTheme.INK, 0), Rect2(b.position + Vector2(10, 26), Vector2(20, 9)))
 
 
 ## Давталтын бүлгийн (удахгүй) бүдэг зураг: үйлдвэр, конвейер, түгжээ.
@@ -320,7 +344,6 @@ func _draw_path() -> void:
 	var info: Dictionary = UiTheme.CHAPTERS.get(view_chapter, {"name": "", "acc": UiTheme.INK2, "icon": ""})
 	var acc: Color = info.acc
 	UiTheme.chip_text(self, p.position + Vector2(86, 36), "%s  %s" % [info.icon, info.name], 15, acc, UiTheme.on_color(acc), null, 0)
-	UiTheme.bataa(self, p.position + Vector2(78, 130), 1.5)   # түр зуурын дүр (яриагүй)
 	var idx := _chapter_stops(view_chapter)
 	if idx.is_empty():
 		return
@@ -343,11 +366,12 @@ func _draw_path() -> void:
 			draw_dashed_line(pts[k] + Vector2(R + 4, 0), pts[k + 1] - Vector2(R + 4, 0), Color(UiTheme.INK, 0.35), 2.0, 9.0)
 	for i in idx:
 		_draw_stop(i, acc)
-	# Жижиг автобус: аль түвшин дээр байгааг заана (шинэ түвшин рүү явахдаа хөдөлнө).
-	var bpos := _point_at(bus_f) + Vector2(-27, -R - 44)
-	var bob := sin(_time * 10.0) * 1.5 if busy else 0.0
-	if bpos.x > p.position.x + 120:
-		_small_bus(bpos + Vector2(0, bob), 0.18, 0.0)
+	# «Та энд» тэмдэг: сүүлд тоглосон түвшин (шинэ түвшин рүү явахдаа хөдөлнө).
+	var bob := sin(_time * 10.0) * 2.0 if busy else 0.0
+	var tip := _point_at(bus_f) + Vector2(0, -R - 18 + bob)
+	if tip.x > p.position.x + 120:
+		UiTheme.poly(self, PackedVector2Array([tip, tip + Vector2(-11, -16), tip + Vector2(11, -16)]), UiTheme.GLOW)
+		UiTheme.circ(self, tip + Vector2(0, -22), 11.0, UiTheme.GLOW)
 
 
 func _draw_stop(i: int, acc: Color) -> void:
@@ -360,9 +384,10 @@ func _draw_stop(i: int, acc: Color) -> void:
 		UiTheme.circ(self, c, R, acc)
 		UiTheme.text_in(self, cr, str(i + 1), 26, UiTheme.on_color(acc), mf)
 	elif state == 1:
-		var pulse := (sin(_time * 4.0) + 1.0) / 2.0
-		draw_circle(c, R + 10.0 + pulse * 6.0, Color(UiTheme.GLOW, 0.22 * (1.0 - pulse) + 0.08))
-		draw_arc(c, R + 8.0, 0, TAU, 48, UiTheme.GLOW, 4, true)
+		if s.get("suggest", false):
+			var pulse := (sin(_time * 4.0) + 1.0) / 2.0
+			draw_circle(c, R + 10.0 + pulse * 6.0, Color(UiTheme.GLOW, 0.22 * (1.0 - pulse) + 0.08))
+			draw_arc(c, R + 8.0, 0, TAU, 48, UiTheme.GLOW, 4, true)
 		UiTheme.circ(self, c, R, UiTheme.CARD)
 		UiTheme.text_in(self, cr, str(i + 1), 26, UiTheme.INK, mf)
 	else:

@@ -1,10 +1,10 @@
 class_name ChallengePanel
 extends VBoxContainer
-## Сорилтын түвшин (нэмэлт): автобусны карт уншигчийн эвдэрсэн програмыг засна. Яриагүй: дүрэм нь
+## Сорилтын түвшин (нэмэлт): барилгын орцны тасалбарын машины эвдэрсэн програмыг засна. Яриагүй: дүрэм нь
 ## чипээр, тайлбар нь үзэгдэл доторх тэмдэглэлээр харагдана.
 ## Flowgorithm маягаар: палитраас блок чирч блок схемийн сум дээр тавина (FlowCanvas), эсвэл
 ## C++ кодыг шууд бичнэ. Хоёулаа нэг програм (model): блок өөрчлөгдвөл код, код өөрчлөгдвөл блок.
-## Шалгалт: 8 зорчигч (хилийн утгууд). Зөв үнэ 3 дахь буруу шалгалтаас хойш л харагдана.
+## Шалгалт: 8 зочин (хилийн утгууд). Зөв үнэ 3 дахь буруу шалгалтаас хойш л харагдана.
 
 signal solved
 signal skipped
@@ -21,7 +21,7 @@ const RULES := ["60+ нас → 0₮", "карт && < 18 → 250₮", "буса�
 
 var mono: Font
 var glow_request: Callable   # main.gd-ийн _update_glow
-var bus: BusView
+var gate: GateView
 var canvas: FlowCanvas
 var phase := "build"         # build ⇄ testing → done
 var model: Array = []
@@ -66,8 +66,8 @@ func setup(mono_font: Font, glow_cb: Callable) -> void:
 	glow_request = glow_cb
 	size_flags_vertical = Control.SIZE_EXPAND_FILL
 	add_theme_constant_override("separation", 6)
-	bus = BusView.new()
-	add_child(bus)
+	gate = GateView.new()
+	add_child(gate)
 
 	var rules := HBoxContainer.new()
 	rules.add_theme_constant_override("separation", 8)
@@ -274,9 +274,9 @@ func start() -> void:
 	canvas.model = model
 	canvas.selected = null
 	canvas._need_center = true
-	bus.set_compact(false)
+	gate.set_compact(false)
 	cases = make_cases()
-	bus.riders.clear()
+	gate.riders.clear()
 	_note("")
 	info_label.text = ""
 	_status("", 0)
@@ -314,8 +314,8 @@ func _accept() -> void:
 	phase = "build"
 	build_area.visible = true
 	_note("")
-	bus.set_compact(true)   # програмын талбай томорно
-	bus.set_queue(cases)
+	gate.set_compact(true)   # програмын талбай томорно
+	gate.set_queue(cases)
 	canvas._need_center = true
 	_rebuild()
 	_update_bottom()
@@ -882,7 +882,7 @@ func _on_test() -> void:
 		return
 	busy = true
 	phase = "testing"
-	bus.speed = 1.0   # шинэ туршилт: өмнөх алгасалт (F) цуцлагдана
+	gate.speed = 1.0   # шинэ туршилт: өмнөх алгасалт (F) цуцлагдана
 	_update_bottom()
 	var results := check()
 	for r in results:
@@ -898,7 +898,7 @@ func _on_test() -> void:
 		shown.append({"price": "%d₮" % r.got, "ok": r.ok})
 	_note("")
 	_status("", 0)
-	await bus.run_test(cases, shown)
+	await gate.run_test(cases, shown)
 	var good := results.filter(func(r): return r.ok).size()
 	info_label.text = "✓ %d / %d" % [good, results.size()]
 	if good == results.size():
@@ -912,7 +912,7 @@ func _on_test() -> void:
 	fails += 1
 	var wrong: Array = results.filter(func(r): return not r.ok)
 	_note(_hint(wrong[0]))
-	# Буруу зорчигчид: эхний 2 удаа зөвхөн таны үнэ; 3 дахь удаагаас зөв үнэ ч харагдана.
+	# Буруу зочид: эхний 2 удаа зөвхөн таны үнэ; 3 дахь удаагаас зөв үнэ ч харагдана.
 	var lines: Array = []
 	for w in wrong.slice(0, 3):
 		var s := "age=%d, card=%d: таны %d₮" % [w.age, w.card, w.got]
@@ -933,7 +933,7 @@ func _hint(w: Dictionary) -> String:
 	var card: int = w.card
 	var got: int = w.got
 	if age >= 60:
-		var h := "%d настай өвөө %d₮ төллөө. Тэр үнэгүй явах ёстой шүү дээ…" % [age, got]
+		var h := "%d настай өвөө %d₮ төллөө. Тэр үнэгүй орох ёстой." % [age, got]
 		if age == 60:
 			h += "  60 нь «60 ба түүнээс дээш»-д орно."
 		return h
@@ -944,4 +944,4 @@ func _hint(w: Dictionary) -> String:
 		if age == 18:
 			h2 += "  18 нь «18 хүрээгүй»-д орохгүй."
 		return h2 + "  && уу, || уу?"
-	return "%d настай, картгүй зорчигч %d₮ төллөө. Тэр бүтэн үнэ төлөх ёстой…" % [age, got]
+	return "%d настай, картгүй зочин %d₮ төллөө. Тэр бүтэн үнэ төлөх ёстой." % [age, got]

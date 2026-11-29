@@ -29,6 +29,8 @@ var guess_entered := false   # predict: тоглогч энэ оролдлого
 # Бүлэг сонгох дэлгэц (route_view.gd) ба хадгалсан ахиц.
 var progress: Progress
 var route_view: RouteView
+var title_view: TitleView         # гарчгийн дэлгэц (тоглоом эндээс эхэлнэ)
+var help_view: HelpView           # «Заавар» цонх (F1)
 var level_ui: MarginContainer   # түвшний бүх UI (маршрут харагдах үед нуугдана)
 var level_mistakes := 0         # энэ түвшинд гаргасан алдаа (од тооцоход)
 var level_cleared := false      # энэ түвшин энэ удаа давагдсан эсэх (од нэг л удаа бичигдэнэ)
@@ -169,7 +171,7 @@ func _ready() -> void:
 	progress = Progress.new(templates.size())
 	_build_ui()
 	_load_level(0)
-	_show_map()
+	_show_title()
 
 
 func _t(x: float) -> float:
@@ -309,7 +311,7 @@ func _build_ui() -> void:
 	gl.custom_minimum_size = Vector2(430, 0)
 	gl.add_theme_constant_override("separation", 10)
 	guard_panel.add_child(gl)
-	gl.add_child(_panel_title("Хаалганы дүрэм", false))
+	gl.add_child(_panel_title("Хамгаалагчийн дүрэм", false))
 	var row1 := _row(gl)
 	row1.add_child(_code_label("age"))
 	op1 = _make_op_option(true)
@@ -323,7 +325,7 @@ func _build_ui() -> void:
 	join_opt.custom_minimum_size = Vector2(100, 44)
 	join_opt.item_selected.connect(func(_i): _update_guard_code())
 	rule2_row.add_child(join_opt)
-	rule2_row.add_child(_code_label("card"))
+	rule2_row.add_child(_code_label("ticket"))
 	op2 = _make_op_option(true)
 	rule2_row.add_child(op2)
 	val2 = _make_spin(0, 1, true)
@@ -484,7 +486,7 @@ func _build_ui() -> void:
 	flow_out_slot.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	flow_row.add_child(flow_out_slot)
 
-	# --- Сорилт (нэмэлт түвшин): автобусны карт уншигч, блокоор програм засах ---
+	# --- Сорилт (нэмэлт түвшин): орцны тасалбарын машин, блокоор програм засах ---
 	challenge = ChallengePanel.new()
 	root.add_child(challenge)
 	challenge.setup(mono_font, _update_glow)
@@ -536,14 +538,27 @@ func _build_ui() -> void:
 	route_view = RouteView.new()
 	route_view.visible = false
 	route_view.stop_chosen.connect(_on_stop_chosen)
+	route_view.home_pressed.connect(_show_title)
+	route_view.help_pressed.connect(_open_help)
 	add_child(route_view)
 	route_view.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+
+	title_view = TitleView.new()
+	title_view.start_pressed.connect(_show_map)
+	title_view.help_pressed.connect(_open_help)
+	add_child(title_view)
+	title_view.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 
 	# Нисдэг утгууд хамгийн дээр зурагдана.
 	fly_layer = Control.new()
 	fly_layer.set_anchors_preset(Control.PRESET_FULL_RECT)
 	fly_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(fly_layer)
+
+	# «Заавар» хамгийн дээр (бүх дэлгэцийг таглана).
+	help_view = HelpView.new()
+	add_child(help_view)
+	help_view.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 
 
 ## Самбарын жижиг гарчиг: харанхуй код самбар дээр (dark) эсвэл цаасан карт дээр.
@@ -732,6 +747,7 @@ func _load_level(i: int) -> void:
 	level_mistakes = 0
 	level_cleared = false
 	route_view.visible = false
+	title_view.visible = false
 	level_ui.visible = true
 	cur = Levels.make(templates[i])
 	_setup_level()
@@ -748,33 +764,57 @@ func _route_stops() -> Array:
 	var out: Array = []
 	for i in templates.size():
 		var t: Dictionary = templates[i]
-		var state := 0
-		if progress.stars[i] > 0:
-			state = 2
-		elif progress.is_open(i):
-			state = 1
+		# Бүх түвшин нээлттэй: тоглогч дурын түвшнийг сонгоно. Давж амжаагүй эхнийх нь санал болгоно.
+		var state := 2 if progress.stars[i] > 0 else 1
 		out.append({"label": t.get("map", t.title), "stars": progress.stars[i], "state": state,
-			"optional": t.get("optional", false), "chapter": t.get("chapter", "var")})
+			"optional": t.get("optional", false), "chapter": t.get("chapter", "var"),
+			"suggest": i == _suggested_level()})
 	return out
 
 
-## Маршрутыг харуулна. Автобус одоогийн түвшний буудал дээр зогсоно.
-func _show_map(bubble: String = "Аль буудал руу?") -> void:
+## Санал болгох түвшин: давж амжаагүй эхний түвшин (бүгд давсан бол -1).
+func _suggested_level() -> int:
+	for i in templates.size():
+		if progress.stars[i] == 0:
+			return i
+	return -1
+
+
+## Гарчгийн дэлгэц.
+func _show_title() -> void:
 	if _is_animating():
 		return
 	run_token += 1
 	_set_glow(null)
 	level_ui.visible = false
+	route_view.visible = false
+	title_view.visible = true
+
+
+## «Заавар»: түвшин дотор бол тухайн бүлгийн хуудсаар нээгдэнэ.
+func _open_help() -> void:
+	var page := 0
+	if level_ui.visible:
+		page = {"var": 1, "cond": 2, "loop": 3}.get(templates[level_index].get("chapter", ""), 0)
+	help_view.open(page)
+
+
+## Бүлгийн дэлгэцийг харуулна. «Та энд» тэмдэг сүүлд тоглосон түвшин дээр зогсоно.
+func _show_map(bubble: String = "") -> void:
+	if _is_animating():
+		return
+	run_token += 1
+	_set_glow(null)
+	level_ui.visible = false
+	title_view.visible = false
 	route_view.visible = true
 	route_view.set_stops(_route_stops())
 	route_view.bubble = bubble
 	route_view.bus_f = float(level_index)
 	route_view.selected = level_index
-	# Дараагийн нээлттэй (давж амжаагүй) буудлыг санал болгоно.
-	for i in templates.size():
-		if progress.is_open(i) and progress.stars[i] == 0:
-			route_view.selected = i
-			break
+	# Давж амжаагүй түвшнийг санал болгоно (заавал биш).
+	if _suggested_level() >= 0:
+		route_view.selected = _suggested_level()
 
 
 func _on_stop_chosen(i: int) -> void:
@@ -783,7 +823,7 @@ func _on_stop_chosen(i: int) -> void:
 	if i == level_index:
 		_load_level(i)
 		return
-	# Автобус шинэ буудал руу явж очоод түвшин нээгдэнэ.
+	# «Та энд» тэмдэг шинэ түвшин рүү явж очоод түвшин нээгдэнэ.
 	await route_view.travel(level_index, i, clampf(0.45 * absf(i - level_index), 0.6, 1.6))
 	await get_tree().create_timer(0.25).timeout
 	_load_level(i)
@@ -1011,7 +1051,7 @@ func _on_next() -> void:
 	if busy or tut_busy or flow_busy or guard_view.running or challenge.busy:
 		return
 	if level_index + 1 < templates.size():
-		# Маршрут дээр автобус дараагийн буудал руу явж очно.
+		# Бүлгийн дэлгэц дээр тэмдэг дараагийн түвшин рүү явна.
 		_show_map("Явцгаая!")
 		_on_stop_chosen(level_index + 1)
 	else:
@@ -1521,14 +1561,14 @@ func _setup_guard() -> void:
 func _guard_condition() -> String:
 	var c := "age %s %d" % [OPS[op1.selected], int(val1.value)]
 	if cur.get("rules", 1) == 2:
-		c += " %s card %s %d" % [join_opt.get_item_text(join_opt.selected), OPS[op2.selected], int(val2.value)]
+		c += " %s ticket %s %d" % [join_opt.get_item_text(join_opt.selected), OPS[op2.selected], int(val2.value)]
 	return c
 
 
 func _update_guard_code() -> void:
 	if guard_code == null or guard_view == null or cur.is_empty() or cur.mode != "guard":
 		return
-	guard_code.text = "if (%s) {\n    openDoor();\n} else {\n    keepClosed();\n}" % _guard_condition()
+	guard_code.text = "if (%s) {\n    letIn();\n} else {\n    turnAway();\n}" % _guard_condition()
 	guard_view.sign_text = _guard_condition()
 
 
@@ -1566,14 +1606,14 @@ func _test_guard() -> void:
 	var t: int = cur.vals.get("T", 18)
 	var cond := _guard_condition()
 	var e := Expression.new()
-	if e.parse(cond, ["age", "card"]) != OK:
+	if e.parse(cond, ["age", "ticket"]) != OK:
 		_show_message("Дүрэм уншигдсангүй.", -1)
 		return
 	var judge := func(p: Dictionary) -> Dictionary:
 		var res = e.execute([p.age, p.ticket], null, false)
 		var allowed: bool = (res == true)
 		var expect: bool = p.age >= t and (p.ticket == 1 or not two)
-		var shown := cond.replace("card", str(p.ticket)).replace("age", str(p.age))
+		var shown := cond.replace("ticket", str(p.ticket)).replace("age", str(p.age))
 		return {"allowed": allowed, "expect": expect, "text": "%s   ->   %s" % [shown, "true" if allowed else "false"]}
 	btn_test.disabled = true
 	btn_next.visible = false
@@ -1719,7 +1759,7 @@ func _wait(secs: float) -> void:
 func _begin_action() -> void:
 	skipping = false
 	guard_view.speed = 1.0
-	challenge.bus.speed = 1.0
+	challenge.gate.speed = 1.0
 
 
 func _on_skip() -> void:
@@ -1728,7 +1768,7 @@ func _on_skip() -> void:
 		if tw.is_valid():
 			tw.set_speed_scale(SKIP_SCALE)
 	guard_view.speed = 1.0 / SKIP_SCALE   # хамгаалагчийн дараагийн хөдөлгөөнүүд хурдан
-	challenge.bus.speed = 1.0 / SKIP_SCALE
+	challenge.gate.speed = 1.0 / SKIP_SCALE
 
 
 func _on_step_pressed() -> void:
@@ -1767,6 +1807,27 @@ func _unhandled_input(event: InputEvent) -> void:
 	var repeatable := key in [KEY_W, KEY_S, KEY_UP, KEY_DOWN]
 	if event.echo and not repeatable:
 		return
+	# «Заавар» нээлттэй үед: Esc / F1 хаана, ← / → таб солино, бусад товч үйлчлэхгүй.
+	if help_view.visible:
+		match key:
+			KEY_ESCAPE, KEY_F1:
+				help_view.close()
+			KEY_LEFT, KEY_A:
+				help_view.move_tab(-1)
+			KEY_RIGHT, KEY_D:
+				help_view.move_tab(1)
+		get_viewport().set_input_as_handled()
+		return
+	if key == KEY_F1:
+		_open_help()
+		get_viewport().set_input_as_handled()
+		return
+	# Гарчгийн дэлгэц: Enter / Space = Эхлэх.
+	if title_view.visible:
+		if key in [KEY_ENTER, KEY_KP_ENTER, KEY_SPACE]:
+			_show_map()
+			get_viewport().set_input_as_handled()
+		return
 	# Маршрут: ← / → (A / D) буудал сонгох, Enter / Space явах.
 	if route_view.visible:
 		match key:
@@ -1776,6 +1837,8 @@ func _unhandled_input(event: InputEvent) -> void:
 				route_view.move_sel(1)
 			KEY_ENTER, KEY_KP_ENTER, KEY_SPACE:
 				route_view.activate()
+			KEY_ESCAPE:
+				_show_title()
 			_:
 				return
 		get_viewport().set_input_as_handled()

@@ -1,7 +1,7 @@
-class_name BusView
+class_name GateView
 extends Control
-## Сорилтын түвшин (цаасан диорама): автобус, карт уншигч, зорчигчид, тайлбарын тэмдэглэл (bubble_text).
-## Турших үед зорчигчид нэг нэгээр карт уншуулж, уншигч үнийг харуулна, ✓/✗ тэмдэглэнэ.
+## Сорилтын түвшин (цаасан диорама): барилгын орц, тасалбарын машин, зочид.
+## Турших үед зочид нэг нэгээр карт уншуулж, машин үнийг харуулна, ✓/✗ тэмдэглэнэ.
 
 class Rider extends RefCounted:
 	var age := 0
@@ -55,18 +55,18 @@ func _d(t: float) -> float:
 	return maxf(0.001, t * speed)
 
 
-# ---------------------------------------------------------------- геометр (автобусны урд хэсэг зүүн талд)
+# ---------------------------------------------------------------- геометр (орц баруун талд)
 
 func _ground() -> float:
 	return size.y - 18.0
 
 
-func _bus_x() -> float:
+func _gate_x() -> float:
 	return size.x * 0.55
 
 
 func _door_x() -> float:
-	return _bus_x() + 96.0
+	return _gate_x() + 96.0
 
 
 func _reader_pos() -> Vector2:
@@ -148,18 +148,18 @@ func _wait(t: float) -> void:
 func _draw() -> void:
 	var g := _ground()
 	UiTheme.diorama(self, Rect2(Vector2.ZERO, size), Color("DDF1ED"), Color("B9E0D8"), Color("95D0C4"), size.y - g, 11)
-	_draw_bus(g)
+	_draw_gate(g)
 	for r in riders:
 		_draw_rider(r)
 	if bubble_text != "":
 		_draw_note()
 
 
-func _draw_bus(g: float) -> void:
-	var h := 112.0 if compact else 140.0
+func _draw_gate(g: float) -> void:
+	var h := 122.0 if compact else 150.0
 	var bx := _door_x() - 114.0
-	UiTheme.bus(self, Rect2(bx, g - h, size.x - 16.0 - bx, h - 12.0), door_open, true)
-	# Карт уншигч (шон дээр, автобусны өмнө): дэлгэц дээр төлсөн үнэ.
+	UiTheme.entrance(self, Rect2(bx, g - h, size.x - 16.0 - bx, h), _door_x(), door_open)
+	# Тасалбарын машин (шон дээр, орцны өмнө): дэлгэц дээр төлсөн үнэ.
 	var rp := _reader_pos()
 	draw_style_box(UiTheme.paper(Color("8B8FA3"), 3, 2, UiTheme.INK, 0), Rect2(Vector2(rp.x - 4, rp.y + 30), Vector2(8, g - rp.y - 30)))
 	var rr := Rect2(rp - Vector2(28.0, 22.0), Vector2(56.0, 52.0))
@@ -173,7 +173,7 @@ func _draw_bus(g: float) -> void:
 ## Тайлбар/алдааны цаасан тэмдэглэл (зүүн дээд буланд). Яриа биш: хэн ч «хэлэхгүй».
 func _draw_note() -> void:
 	var f := UiTheme.font("bold")
-	var w := minf(_bus_x() - 40.0, 560.0)
+	var w := minf(_gate_x() - 40.0, 560.0)
 	var text_h := f.get_multiline_string_size(bubble_text, HORIZONTAL_ALIGNMENT_LEFT, w - 28.0, 15).y
 	var r := Rect2(14.0, 12.0, w, 18.0 + text_h)
 	UiTheme.box(self, r, Color("FFF6D6"), 10, 2, 4)
@@ -183,7 +183,7 @@ func _draw_note() -> void:
 
 func _draw_rider(p: Rider) -> void:
 	if p.alpha < 0.05:
-		return   # автобусанд суусан (алга болсон) зорчигч
+		return   # орцоор орсон (алга болсон) зочин
 	var a := p.alpha
 	var x := p.pos.x
 	var g := p.pos.y

@@ -118,7 +118,7 @@ func relayout() -> void:
 	y += TERM_H
 	lines.append(PackedVector2Array([Vector2(cx, y), Vector2(cx, y + GAP)]))
 	y += GAP
-	input_rect = Rect2(cx - IN_W / 2.0, y, IN_W, IN_H)   # оролт: зорчигч бүрийн age, card
+	input_rect = Rect2(cx - IN_W / 2.0, y, IN_W, IN_H)   # оролт: зочин бүрийн age, card
 	y += IN_H
 	y = _layout_list(model, cx, y, true)
 	terms.append([Rect2(cx - TERM_W / 2.0, y, TERM_W, TERM_H), "Төгсгөл"])
@@ -396,7 +396,7 @@ func _draw() -> void:
 		var r: Rect2 = t[0]
 		_pill(r, UiTheme.SAND)
 		UiTheme.text_in(self, r, t[1], 15, UiTheme.INK, font)
-	# Оролт (параллелограмм): зорчигч бүрийн age, card энд програмд орж ирнэ.
+	# Оролт (параллелограмм): зочин бүрийн age, card энд програмд орж ирнэ.
 	var ir := input_rect
 	var sk := 14.0
 	var para := PackedVector2Array([ir.position + Vector2(sk, 0), Vector2(ir.end.x, ir.position.y), ir.end - Vector2(sk, 0), Vector2(ir.position.x, ir.end.y)])
