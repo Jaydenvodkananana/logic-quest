@@ -73,6 +73,8 @@ var tutorial_panel: VBoxContainer
 # Нөхцлийн (flow) түвшнүүд: тайлбар (explain) → мини тест (test) → дууссан (done)
 var flow_panel: VBoxContainer
 var challenge: ChallengePanel
+var loop_panel: LoopPanel       # 3-р бүлэг: while / do / for (mode "loop")
+var sort_panel: SortPanel       # 3-р бүлгийн эцсийн шалгалт: давхар for (mode "sort")
 var flow_code: VBoxContainer
 var flow_view: FlowView
 var flow_in_slot: VBoxContainer
@@ -494,6 +496,20 @@ func _build_ui() -> void:
 	challenge.skipped.connect(_on_challenge_skipped)
 	challenge.message.connect(_show_message)
 
+	# --- Давталт (3-р бүлэг) ---
+	loop_panel = LoopPanel.new()
+	root.add_child(loop_panel)
+	loop_panel.setup(_make_var_box, _update_glow)
+	loop_panel.solved.connect(_offer_next)
+	loop_panel.mistake.connect(func(): level_mistakes += 1)
+	loop_panel.message.connect(_show_message)
+	sort_panel = SortPanel.new()
+	root.add_child(sort_panel)
+	sort_panel.setup()
+	sort_panel.solved.connect(_offer_next)
+	sort_panel.mistake.connect(func(): level_mistakes += 1)
+	sort_panel.message.connect(_show_message)
+
 	message_label = Label.new()
 	message_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	message_label.custom_minimum_size = Vector2(0, 30)
@@ -573,15 +589,7 @@ func _panel_title(text: String, dark: bool) -> Label:
 
 ## C++ токены өнгө (харанхуй самбар дээр): int шар (int наалттай ижил), if/else ногоон-цэнхэр, тоо улбар шар.
 func _token_color(part: String) -> Color:
-	if part == "int":
-		return UiTheme.INT_TAG
-	if part in ["if", "else"]:
-		return UiTheme.CODE_KW
-	if part.is_valid_int():
-		return UiTheme.CODE_NUM
-	if part.length() > 0 and not (part[0] == "_" or part[0].to_lower() != part[0].to_upper()):
-		return UiTheme.CODE_SYM
-	return UiTheme.CODE_TXT
+	return UiTheme.token_color(part)
 
 
 ## «?»: түвшний нэмэлт тайлбар (cur.hint). Дахин дарвал нуугдана.
@@ -757,7 +765,7 @@ func _load_level(i: int) -> void:
 
 ## Анимаци явж байх үед түвшнээс гарахгүй (хагас дууссан анимаци нуугдсан UI-г өөрчлөх эрсдэлтэй).
 func _is_animating() -> bool:
-	return busy or tut_busy or flow_busy or guard_view.running or challenge.busy or route_view.busy
+	return busy or tut_busy or flow_busy or guard_view.running or challenge.busy or route_view.busy 		or loop_panel.busy or sort_panel.busy
 
 
 func _route_stops() -> Array:
@@ -851,6 +859,8 @@ func _setup_level() -> void:
 	tutorial_panel.visible = mode == "tutorial"
 	flow_panel.visible = mode == "flow"
 	challenge.visible = mode == "challenge"
+	loop_panel.visible = mode == "loop"
+	sort_panel.visible = mode == "sort"
 	# Сорилт: дүрэм ба мессеж нь үзэгдэл дотроо (дээд мөр харагдсаар).
 	story_label.visible = mode != "challenge" and str(cur.story) != ""
 	message_label.visible = mode != "challenge"
@@ -901,6 +911,12 @@ func _reset_state() -> void:
 	elif cur.mode == "challenge":
 		message_label.text = ""
 		challenge.start()
+	elif cur.mode == "loop":
+		message_label.text = ""
+		loop_panel.start(str(cur.get("loop", "while")))
+	elif cur.mode == "sort":
+		message_label.text = ""
+		sort_panel.start()
 	else:
 		message_label.text = ""   # predict / arrange: дараагийн товч гэрэлтэж заана
 	message_label.remove_theme_color_override("font_color")
@@ -929,6 +945,10 @@ func _update_glow() -> void:
 				target = btn_tut
 		"challenge":
 			target = btn_next if btn_next.visible else challenge.glow_target()
+		"loop":
+			target = btn_next if btn_next.visible else loop_panel.glow_target()
+		"sort":
+			target = btn_next if btn_next.visible else null
 		"flow":
 			# Тайлбарын үед «Дараагийн алхам», тестийн үед схем өөрөө (гэрэлгүй), дууссан бол «Дараагийн түвшин».
 			if btn_next.visible:
@@ -1048,7 +1068,7 @@ func _on_challenge_skipped() -> void:
 
 
 func _on_next() -> void:
-	if busy or tut_busy or flow_busy or guard_view.running or challenge.busy:
+	if busy or tut_busy or flow_busy or guard_view.running or challenge.busy or loop_panel.busy or sort_panel.busy:
 		return
 	if level_index + 1 < templates.size():
 		# Бүлгийн дэлгэц дээр тэмдэг дараагийн түвшин рүү явна.
@@ -1760,6 +1780,8 @@ func _begin_action() -> void:
 	skipping = false
 	guard_view.speed = 1.0
 	challenge.gate.speed = 1.0
+	loop_panel.fast = false
+	sort_panel.fast = false
 
 
 func _on_skip() -> void:
@@ -1769,6 +1791,8 @@ func _on_skip() -> void:
 			tw.set_speed_scale(SKIP_SCALE)
 	guard_view.speed = 1.0 / SKIP_SCALE   # хамгаалагчийн дараагийн хөдөлгөөнүүд хурдан
 	challenge.gate.speed = 1.0 / SKIP_SCALE
+	loop_panel.fast = true
+	sort_panel.fast = true
 
 
 func _on_step_pressed() -> void:
@@ -1855,6 +1879,33 @@ func _unhandled_input(event: InputEvent) -> void:
 			_on_next()
 		else:
 			challenge.key_next()
+		get_viewport().set_input_as_handled()
+		return
+	# Давталт: 0–6 = хариулт, 8 = ∞, Enter / → = дараагийн жишээ (дууссан бол дараагийн түвшин).
+	if cur.get("mode", "") == "loop":
+		var dg := _physical_digit(event)
+		if dg != "" and dg != "-" and loop_panel.phase == "test":
+			var n := int(dg)
+			if n <= 6:
+				loop_panel.choose(n)
+			elif n == 8:
+				loop_panel.choose(-1)
+			get_viewport().set_input_as_handled()
+			return
+		if key in [KEY_ENTER, KEY_KP_ENTER, KEY_RIGHT, KEY_D]:
+			if btn_next.visible and key in [KEY_RIGHT, KEY_D]:
+				_on_next()
+			else:
+				loop_panel.key_next()
+			get_viewport().set_input_as_handled()
+			return
+	# Эрэмбэлэх: ← = ХУДАЛ, → = ҮНЭН (дууссан бол → дараагийн түвшин).
+	if cur.get("mode", "") == "sort" and key in [KEY_LEFT, KEY_RIGHT, KEY_A, KEY_D]:
+		if sort_panel.done:
+			if btn_next.visible and key in [KEY_RIGHT, KEY_D]:
+				_on_next()
+		else:
+			sort_panel.choose(1 if key in [KEY_RIGHT, KEY_D] else 0)
 		get_viewport().set_input_as_handled()
 		return
 	# Нөхцлийн тест: ← = F (худал зам), → = T (үнэн зам).

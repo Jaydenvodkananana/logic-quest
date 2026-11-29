@@ -32,7 +32,7 @@ const FALSE_BG := Color("FDECEA")
 const HILITE := Color("D9480F")       # хайрцагт дөнгөж өөрчлөгдсөн утга
 const VAR_ACC := Color("F4B740")      # 1-р бүлэг: Хувьсагч
 const COND_ACC := Color("2BB3A3")     # 2-р бүлэг: Нөхцөл
-const LOOP_ACC := Color("F26B5B")     # 3-р бүлэг: Давталт (удахгүй)
+const LOOP_ACC := Color("F26B5B")     # 3-р бүлэг: Давталт
 const GLASS := Color("CDEBF5")
 const BOX := Color("E7C08A")          # картон хайрцаг (хувьсагч)
 const BOX_DARK := Color("C99A5B")
@@ -50,6 +50,19 @@ const CHAPTERS := {
 ## Өнгөт дэвсгэр дээрх бичгийн өнгө: цайвар (шар) дээр бараан, бусад дээр цагаан.
 static func on_color(bg: Color) -> Color:
 	return INK if bg.get_luminance() > 0.55 else Color.WHITE
+
+
+## C++ токены өнгө (харанхуй самбар дээр): int шар (int наалттай ижил), түлхүүр үг ногоон-цэнхэр, тоо улбар шар.
+static func token_color(part: String) -> Color:
+	if part == "int":
+		return INT_TAG
+	if part in ["if", "else", "while", "do", "for", "swap"]:
+		return CODE_KW
+	if part.is_valid_int():
+		return CODE_NUM
+	if part.length() > 0 and not (part[0] == "_" or part[0].to_lower() != part[0].to_upper()):
+		return CODE_SYM
+	return CODE_TXT
 
 
 # ---------------------------------------------------------------- фонт

@@ -17,6 +17,7 @@ const KEYS := [
 	["Esc", "Буцах"],
 	["F1", "Заавар"],
 	["F11", "Бүтэн дэлгэц"],
+	["0–6  8", "Хэдэн удаа · 8 = ∞"],
 ]
 ## Ойлголт бүрийн мөрүүд: [C++ код, тайлбар (богино)]
 const VAR_LINES := [
@@ -36,9 +37,11 @@ const COND_LINES := [
 	["a || b", "Аль нэг нь үнэн"],
 ]
 const LOOP_LINES := [
-	["while (i < 3)", "Үнэн бол давтана"],
-	["i = i + 1;", "Үгүй бол хэзээ ч зогсохгүй"],
-	["for (...)", "while-ийн товч хэлбэр"],
+	["while (i < 3) {", "Үнэн л бол давтана"],
+	["i = i + 1;", "Үгүй бол зогсохгүй (∞)"],
+	["do { } while (..);", "Дор хаяж нэг удаа"],
+	["for (..; ..; ..) {", "while-ийн товч хэлбэр"],
+	["for ( for ( ) )", "Давхар давталт"],
 ]
 
 var tab := 0
@@ -114,7 +117,7 @@ func _draw() -> void:
 		0: _page_keys(body)
 		1: _page_concept(body, VAR_LINES, UiTheme.VAR_ACC, "Хувьсагч = нэртэй хайрцаг")
 		2: _page_concept(body, COND_LINES, UiTheme.COND_ACC, "Нөхцөл = үнэн эсвэл худал")
-		3: _page_concept(body, LOOP_LINES, UiTheme.LOOP_ACC, "Давталт = удахгүй")
+		3: _page_concept(body, LOOP_LINES, UiTheme.LOOP_ACC, "Давталт = дахин дахин")
 
 
 func _page_keys(b: Rect2) -> void:
@@ -122,8 +125,8 @@ func _page_keys(b: Rect2) -> void:
 	var bf := UiTheme.font("bold")
 	var col_w := b.size.x / 2.0
 	for k in KEYS.size():
-		var cx := b.position.x + (k / 5) * col_w
-		var y := b.position.y + (k % 5) * 66.0
+		var cx := b.position.x + (k / 6) * col_w
+		var y := b.position.y + (k % 6) * 58.0
 		var key: String = KEYS[k][0]
 		var kw := maxf(64.0, mf.get_string_size(key, HORIZONTAL_ALIGNMENT_LEFT, -1, 17).x + 26.0)
 		var kr := Rect2(cx, y, kw, 44)
@@ -147,7 +150,7 @@ func _page_concept(b: Rect2, lines: Array, acc: Color, head: String) -> void:
 	var mf := UiTheme.font("mono_b")
 	var bf := UiTheme.font("bold")
 	var x := pic.end.x + 24.0
-	var cw := 250.0
+	var cw := 270.0
 	var y := b.position.y
 	var step := minf(58.0, b.size.y / lines.size())
 	for l in lines:
@@ -156,8 +159,6 @@ func _page_concept(b: Rect2, lines: Array, acc: Color, head: String) -> void:
 		draw_string(mf, Vector2(r.position.x + 14, r.get_center().y + 7), l[0], HORIZONTAL_ALIGNMENT_LEFT, cw - 20, 18, UiTheme.CODE_TXT)
 		draw_string(bf, Vector2(r.end.x + 18, r.get_center().y + 7), l[1], HORIZONTAL_ALIGNMENT_LEFT, -1, 18, UiTheme.INK)
 		y += step
-	if tab == 3:
-		UiTheme.chip_text(self, Vector2(x + 90, y + 24), "Удахгүй", 15, UiTheme.SAND, UiTheme.INK2, null, 0)
 
 
 func _pic_box(c: Vector2) -> void:

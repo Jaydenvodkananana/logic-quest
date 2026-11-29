@@ -11,7 +11,7 @@ signal home_pressed      # ← Нүүр (гарчгийн дэлгэц)
 signal help_pressed      # Заавар
 
 const R := 30.0          # буудлын тойргийн радиус
-const TEASER := "loop"   # удахгүй гарах бүлэг (үргэлж түгжээтэй)
+const TEASER := "loop"   # түвшингүй бол «Удахгүй» гэж түгжээтэй харагдана
 
 ## {label: String, stars: int, state: int (0 түгжээтэй, 1 нээлттэй, 2 давсан), optional: bool, chapter: String,
 ##  suggest: bool (дараа нь тоглохыг санал болгож буй)}
@@ -79,7 +79,7 @@ func chapters() -> Array:
 		if not out.has(s.chapter):
 			out.append(s.chapter)
 	if not out.has(TEASER):
-		out.append(TEASER)
+		out.append(TEASER)   # (давталтын түвшингүй хувилбарт) удахгүй гарах бүлэг
 	return out
 
 
@@ -193,7 +193,7 @@ func _gui_input(event: InputEvent) -> void:
 		var i := _stop_at(event.position)
 		var open: bool = i >= 0 and stops[i].state > 0
 		_hover_card = _card_at(event.position)
-		var card_ok: bool = _hover_card >= 0 and chapters()[_hover_card] != TEASER
+		var card_ok: bool = _hover_card >= 0 and not _chapter_stops(chapters()[_hover_card]).is_empty()
 		mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND if open or card_ok else Control.CURSOR_ARROW
 		if open and not busy:
 			selected = i
@@ -204,7 +204,7 @@ func _gui_input(event: InputEvent) -> void:
 			stop_chosen.emit(i)
 		else:
 			var k := _card_at(event.position)
-			if k >= 0 and chapters()[k] != TEASER and not busy:
+			if k >= 0 and not _chapter_stops(chapters()[k]).is_empty() and not busy:
 				_open_chapter(chapters()[k])
 		accept_event()
 
@@ -246,7 +246,7 @@ func _draw_total() -> void:
 func _draw_card(k: int, ch: String) -> void:
 	var info: Dictionary = UiTheme.CHAPTERS.get(ch, {"name": ch, "acc": UiTheme.INK2, "icon": ""})
 	var acc: Color = info.acc
-	var locked := ch == TEASER
+	var locked := _chapter_stops(ch).is_empty()
 	var sel := ch == view_chapter
 	var r := _card_rect(k)
 	if sel:
@@ -279,8 +279,8 @@ func _draw_card(k: int, ch: String) -> void:
 			UiTheme.guard(self, Vector2(ill.end.x - 172, g + 2), true, false)
 			UiTheme.person(self, Vector2(ill.position.x + 40, g + 2), UiTheme.SHIRTS[1], UiTheme.SKINS[0], 0.8)
 			UiTheme.person(self, Vector2(ill.position.x + 84, g + 2), UiTheme.SHIRTS[0], UiTheme.SKINS[2], 0.8)
-		TEASER:
-			_mini_factory(ill, g)
+		"loop":
+			_mini_factory(ill, g, locked)
 	var dim := UiTheme.MUTED
 	var ty := ill.end.y + 30.0
 	var num := "%d-р бүлэг" % (k + 1)
@@ -322,15 +322,23 @@ func _mini_box(c: Vector2, name: String, value: String) -> void:
 
 
 ## Давталтын бүлгийн (удахгүй) бүдэг зураг: үйлдвэр, конвейер, түгжээ.
-func _mini_factory(ill: Rect2, g: float) -> void:
-	var fc := Color("CFC5B3")
-	var ln := Color("B8AE9C")
-	draw_style_box(UiTheme.paper(fc, 6, 2, ln, 0), Rect2(ill.position.x + 30, g - 80, 120, 80))
+## Давталтын бүлгийн зураг: үйлдвэр, конвейер, буцах сум. Түвшингүй бол бүдэг + түгжээ.
+func _mini_factory(ill: Rect2, g: float, locked: bool) -> void:
+	var fc := Color("CFC5B3") if locked else UiTheme.LOOP_ACC.lerp(Color.WHITE, 0.55)
+	var ln := Color("B8AE9C") if locked else UiTheme.INK
+	var belt := Color("D8CFBF") if locked else Color("8B8FA3")
+	var crate := Color("E3DACB") if locked else UiTheme.BOX
+	draw_style_box(UiTheme.paper(fc, 6, 2, ln, 0 if locked else 4), Rect2(ill.position.x + 30, g - 80, 120, 80))
 	draw_style_box(UiTheme.paper(fc, 4, 2, ln, 0), Rect2(ill.position.x + 120, g - 112, 22, 40))
-	draw_style_box(UiTheme.paper(Color("D8CFBF"), 11, 2, ln, 0), Rect2(ill.position.x + 150, g - 30, 150, 22))
+	draw_style_box(UiTheme.paper(belt, 11, 2, ln, 0), Rect2(ill.position.x + 150, g - 30, 150, 22))
 	for k in 3:
-		draw_style_box(UiTheme.paper(Color("E3DACB"), 4, 2, ln, 0), Rect2(ill.position.x + 162 + k * 46, g - 54, 26, 24))
-	draw_arc(Vector2(ill.position.x + 230, g - 76), 16, 0.3, TAU - 0.6, 24, ln, 3, true)
+		draw_style_box(UiTheme.paper(crate, 4, 2, ln, 0 if locked else 3), Rect2(ill.position.x + 162 + k * 46, g - 54, 26, 24))
+	var ac := Color("B8AE9C") if locked else UiTheme.LOOP_ACC
+	draw_arc(Vector2(ill.position.x + 230, g - 84), 18, 0.3, TAU - 0.6, 24, ac, 4, true)
+	if not locked:
+		var tip := Vector2(ill.position.x + 230, g - 84) + Vector2(cos(0.3), sin(0.3)) * 18.0
+		UiTheme.poly(self, PackedVector2Array([tip + Vector2(6, -8), tip + Vector2(-9, -4), tip + Vector2(2, 9)]), UiTheme.LOOP_ACC, true, false)
+		return
 	var lc := ill.get_center() + Vector2(0, -6)
 	UiTheme.circ(self, lc, 26, UiTheme.CARD)
 	draw_style_box(UiTheme.paper(UiTheme.INK2, 3, 0, UiTheme.INK, 0), Rect2(lc + Vector2(-9, -3), Vector2(18, 14)))
